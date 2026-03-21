@@ -26,6 +26,7 @@ const initialDb = {
     messengerLink: 'https://m.me/yourprofile',
     facebookLink: 'https://facebook.com/yourpage',
     privacyPolicy: 'Your privacy is important to us...',
+    termsAndConditions: 'By using our service, you agree to...',
   },
   banners: [],
   products: [],
@@ -37,8 +38,14 @@ if (!fs.existsSync(DB_FILE)) {
 } else {
   // Check if password needs hashing (if it's not a bcrypt hash)
   const db = JSON.parse(fs.readFileSync(DB_FILE, 'utf-8'));
-  if (db.settings.adminPassword && !db.settings.adminPassword.startsWith('$2a$')) {
+  if (db.settings.adminPassword && !db.settings.adminPassword.startsWith('$2')) {
     db.settings.adminPassword = bcrypt.hashSync(db.settings.adminPassword, 10);
+    fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+  }
+
+  // Migration: Add termsAndConditions if missing
+  if (db.settings.termsAndConditions === undefined) {
+    db.settings.termsAndConditions = 'By using our service, you agree to...';
     fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
   }
 }
@@ -91,7 +98,9 @@ async function startServer() {
   app.post('/api/admin/login', (req, res) => {
     const { password } = req.body;
     const db = getDb();
-    if (bcrypt.compareSync(password, db.settings.adminPassword)) {
+    const isMatch = bcrypt.compareSync(password, db.settings.adminPassword);
+    console.log('Login attempt:', { passwordProvided: password, isMatch });
+    if (isMatch) {
       adminToken = crypto.randomBytes(32).toString('hex');
       res.json({ success: true, token: adminToken });
     } else {

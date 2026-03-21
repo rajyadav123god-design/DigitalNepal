@@ -52,6 +52,7 @@ interface Settings {
   messengerLink: string;
   facebookLink: string;
   privacyPolicy: string;
+  termsAndConditions: string;
 }
 
 interface Order {
@@ -99,7 +100,7 @@ const TextArea = ({ className, ...props }: React.TextareaHTMLAttributes<HTMLText
 // --- Main App ---
 
 export default function App() {
-  const [view, setView] = useState<'home' | 'admin' | 'product' | 'cart' | 'privacy'>('home');
+  const [view, setView] = useState<'home' | 'admin' | 'product' | 'cart' | 'privacy' | 'terms'>('home');
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminToken, setAdminToken] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
@@ -109,6 +110,7 @@ export default function App() {
     messengerLink: '',
     facebookLink: '',
     privacyPolicy: '',
+    termsAndConditions: '',
   });
   const [cart, setCart] = useState<Product | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -178,6 +180,7 @@ export default function App() {
           
           <div className="flex items-center gap-4">
             <Button variant="ghost" onClick={() => setView('privacy')}>Privacy</Button>
+            <Button variant="ghost" onClick={() => setView('terms')}>Terms</Button>
             <Button variant="ghost" onClick={() => setView('admin')}>
               {isAdmin ? <Settings className="w-5 h-5" /> : <User className="w-5 h-5" />}
             </Button>
@@ -248,13 +251,31 @@ export default function App() {
         )}
 
         {view === 'privacy' && (
-          <div className="max-w-3xl mx-auto bg-white dark:bg-zinc-900 p-8 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-800">
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="max-w-3xl mx-auto bg-white dark:bg-zinc-900 p-8 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-800"
+          >
             <h1 className="text-3xl font-bold mb-6">Privacy Policy</h1>
             <div className="prose dark:prose-invert max-w-none whitespace-pre-wrap">
               {settings.privacyPolicy}
             </div>
             <Button className="mt-8" onClick={() => setView('home')}>Back to Store</Button>
-          </div>
+          </motion.div>
+        )}
+
+        {view === 'terms' && (
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="max-w-3xl mx-auto bg-white dark:bg-zinc-900 p-8 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-800"
+          >
+            <h1 className="text-3xl font-bold mb-6">Terms and Conditions</h1>
+            <div className="prose dark:prose-invert max-w-none whitespace-pre-wrap">
+              {settings.termsAndConditions}
+            </div>
+            <Button className="mt-8" onClick={() => setView('home')}>Back to Store</Button>
+          </motion.div>
         )}
 
         {view === 'admin' && (
@@ -287,6 +308,7 @@ export default function App() {
             <a href={settings.facebookLink} className="hover:text-emerald-500 transition-colors">Facebook</a>
             <a href={settings.messengerLink} className="hover:text-emerald-500 transition-colors">Messenger</a>
             <button onClick={() => setView('privacy')} className="hover:text-emerald-500 transition-colors">Privacy Policy</button>
+            <button onClick={() => setView('terms')} className="hover:text-emerald-500 transition-colors">Terms and Conditions</button>
           </div>
           <div className="mt-12 pt-8 border-t border-zinc-100 dark:border-zinc-800 text-sm text-zinc-500">
             © 2026 Free Fire ID Store. All rights reserved.
@@ -735,21 +757,32 @@ function AdminOrders({ token }: any) {
 
 function AdminProducts({ token, products, onUpdate }: any) {
   const [editing, setEditing] = useState<any>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const saveProducts = async (newProducts: any[]) => {
     setLoading(true);
-    await fetch('/api/admin/products', {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        'Authorization': token
-      },
-      body: JSON.stringify({ products: newProducts })
-    });
-    onUpdate();
-    setLoading(false);
-    setEditing(null);
+    try {
+      const res = await fetch('/api/admin/products', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': token
+        },
+        body: JSON.stringify({ products: newProducts })
+      });
+      if (res.ok) {
+        onUpdate();
+        setEditing(null);
+        setDeletingId(null);
+      } else {
+        alert('Failed to save products');
+      }
+    } catch (err) {
+      alert('Error saving products');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleAdd = () => {
@@ -757,8 +790,12 @@ function AdminProducts({ token, products, onUpdate }: any) {
   };
 
   const handleDelete = (id: string) => {
-    if (confirm('Are you sure?')) {
-      saveProducts(products.filter((p: any) => p.id !== id));
+    setDeletingId(id);
+  };
+
+  const confirmDelete = () => {
+    if (deletingId) {
+      saveProducts(products.filter((p: any) => p.id !== deletingId));
     }
   };
 
@@ -780,6 +817,28 @@ function AdminProducts({ token, products, onUpdate }: any) {
         <h2 className="text-xl font-bold">Manage Products</h2>
         <Button onClick={handleAdd} className="flex items-center gap-2"><Plus className="w-4 h-4" /> Add New ID</Button>
       </div>
+
+      {deletingId && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <motion.div 
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="bg-white dark:bg-zinc-900 p-8 rounded-2xl shadow-2xl max-w-sm w-full text-center border border-zinc-200 dark:border-zinc-800"
+          >
+            <div className="w-16 h-16 bg-rose-100 dark:bg-rose-900/30 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-4">
+              <AlertCircle className="w-8 h-8" />
+            </div>
+            <h3 className="text-xl font-bold mb-2">Are you sure?</h3>
+            <p className="text-zinc-500 mb-6">This action cannot be undone. This ID will be permanently removed.</p>
+            <div className="flex gap-3">
+              <Button variant="secondary" className="flex-1" onClick={() => setDeletingId(null)}>Cancel</Button>
+              <Button variant="danger" className="flex-1" onClick={confirmDelete} disabled={loading}>
+                {loading ? 'Deleting...' : 'Delete'}
+              </Button>
+            </div>
+          </motion.div>
+        </div>
+      )}
 
       {editing && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
@@ -933,22 +992,32 @@ function AdminSettings({ token, settings, onUpdate }: any) {
         messengerLink: form.messengerLink,
         facebookLink: form.facebookLink,
         privacyPolicy: form.privacyPolicy,
+        termsAndConditions: form.termsAndConditions,
       }
     };
     if (form.newPassword) payload.settings.adminPassword = form.newPassword;
 
-    await fetch('/api/admin/settings', {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        'Authorization': token
-      },
-      body: JSON.stringify(payload)
-    });
-    onUpdate();
-    setLoading(false);
-    setForm(p => ({ ...p, newPassword: '' }));
-    alert('Settings updated!');
+    try {
+      const res = await fetch('/api/admin/settings', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': token
+        },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        onUpdate();
+        setForm(p => ({ ...p, newPassword: '' }));
+        alert('Settings updated!');
+      } else {
+        alert('Failed to update settings');
+      }
+    } catch (err) {
+      alert('Error updating settings');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleQrUpload = async (file: File) => {
@@ -991,6 +1060,11 @@ function AdminSettings({ token, settings, onUpdate }: any) {
         <div className="space-y-2">
           <label className="text-sm font-medium">Privacy Policy</label>
           <TextArea value={form.privacyPolicy} onChange={e => setForm(p => ({ ...p, privacyPolicy: e.target.value }))} />
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Terms and Conditions</label>
+          <TextArea value={form.termsAndConditions} onChange={e => setForm(p => ({ ...p, termsAndConditions: e.target.value }))} />
         </div>
 
         <div className="pt-8 border-t dark:border-zinc-800">
